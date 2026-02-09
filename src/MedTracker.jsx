@@ -350,7 +350,7 @@ export default function MedicationTracker() {
                                 onChange={e => setLogTime(e.target.value)}
                                 autoFocus
                                 className="w-full bg-zinc-800/50 border border-zinc-700/50 rounded-xl px-4 py-3 text-white text-lg focus:outline-none focus:border-green-700/50"
-                                style={{ colorScheme: 'dark' }}
+                                style={{ colorScheme: 'dark', WebkitAppearance: 'none', appearance: 'none' }}
                             />
                         </div>
                         <div className="px-5 pb-5 flex gap-3">
