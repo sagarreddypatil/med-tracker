@@ -122,11 +122,9 @@ export default function MedicationTracker() {
     useEffect(() => {
         const storedLogs = localStorage.getItem(LOGS_KEY);
         if (storedLogs) {
-            const allLogs = JSON.parse(storedLogs);
-            const todayLogs = allLogs
-                .filter(log => new Date(log.timestamp) >= todayStart)
+            const allLogs = JSON.parse(storedLogs)
                 .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
-            setLogs(todayLogs);
+            setLogs(allLogs);
         }
 
         const storedMeds = localStorage.getItem(MEDS_KEY);
@@ -136,10 +134,7 @@ export default function MedicationTracker() {
     }, []);
 
     const saveLogs = (newLogs) => {
-        const stored = localStorage.getItem(LOGS_KEY);
-        const allLogs = stored ? JSON.parse(stored) : [];
-        const oldLogs = allLogs.filter(log => new Date(log.timestamp) < todayStart);
-        localStorage.setItem(LOGS_KEY, JSON.stringify([...oldLogs, ...newLogs]));
+        localStorage.setItem(LOGS_KEY, JSON.stringify(newLogs));
     };
 
     const saveMedications = (meds) => {
@@ -204,6 +199,25 @@ export default function MedicationTracker() {
 
     const formatTime = (iso) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
 
+    const formatDateLabel = (iso) => {
+        const date = new Date(iso);
+        const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+        const t = new Date(todayStart);
+        const yesterday = new Date(t);
+        yesterday.setDate(yesterday.getDate() - 1);
+        if (d.getTime() === t.getTime()) return 'Today';
+        if (d.getTime() === yesterday.getTime()) return 'Yesterday';
+        return d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+    };
+
+    const groupedLogs = logs.reduce((groups, log) => {
+        const d = new Date(log.timestamp);
+        const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+        if (!groups[key]) groups[key] = { label: formatDateLabel(log.timestamp), logs: [] };
+        groups[key].logs.push(log);
+        return groups;
+    }, {});
+
     const quickLog = (med) => {
         const now = new Date();
         setLogTime(now.toTimeString().slice(0, 5));
@@ -237,7 +251,7 @@ export default function MedicationTracker() {
             <div className="min-h-screen bg-zinc-950 text-zinc-100" style={{ fontFamily: "'DM Sans', -apple-system, sans-serif" }}>
                 <div className="px-5 pt-10 pb-4 flex items-center justify-between">
                     <div>
-                        <p className="text-zinc-500 text-xs tracking-widest uppercase font-medium">Today</p>
+                        <p className="text-zinc-500 text-xs tracking-widest uppercase font-medium">History</p>
                         <h1 className="text-xl font-light mt-1">{today}</h1>
                     </div>
                     <button
@@ -254,29 +268,36 @@ export default function MedicationTracker() {
                 <div className="px-5 flex-1" style={{ paddingBottom: medications.length > 0 ? '140px' : '100px' }}>
                     {logs.length === 0 ? (
                         <div className="text-zinc-600 text-center py-12">
-                            <p className="text-zinc-500">No medications logged today</p>
+                            <p className="text-zinc-500">No medications logged yet</p>
                             {medications.length > 0 && (
                                 <p className="text-xs mt-1 text-zinc-600">Tap a medication below to log</p>
                             )}
                         </div>
                     ) : (
-                        <div className="space-y-1">
-                            {logs.map((log) => (
-                                <div key={log.id} className="flex items-center gap-3 py-3 group">
-                                    <MedIcon icon={log.icon} color={log.color} />
-                                    <div className="flex-1 min-w-0">
-                                        <div className="text-zinc-200 truncate">{log.name}</div>
-                                        {log.dosage && <div className="text-zinc-500 text-sm">{log.dosage}</div>}
+                        <div className="space-y-6">
+                            {Object.values(groupedLogs).map((group) => (
+                                <div key={group.label}>
+                                    <p className="text-zinc-500 text-xs tracking-widest uppercase font-medium mb-2">{group.label}</p>
+                                    <div className="space-y-1">
+                                        {group.logs.map((log) => (
+                                            <div key={log.id} className="flex items-center gap-3 py-3 group">
+                                                <MedIcon icon={log.icon} color={log.color} />
+                                                <div className="flex-1 min-w-0">
+                                                    <div className="text-zinc-200 truncate">{log.name}</div>
+                                                    {log.dosage && <div className="text-zinc-500 text-sm">{log.dosage}</div>}
+                                                </div>
+                                                <div className="text-zinc-500 text-sm tabular-nums">{formatTime(log.timestamp)}</div>
+                                                <button
+                                                    onClick={() => setDeleteTarget(log)}
+                                                    className="p-2 text-zinc-700 hover:text-red-500 transition-colors"
+                                                >
+                                                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                                                    </svg>
+                                                </button>
+                                            </div>
+                                        ))}
                                     </div>
-                                    <div className="text-zinc-500 text-sm tabular-nums">{formatTime(log.timestamp)}</div>
-                                    <button
-                                        onClick={() => setDeleteTarget(log)}
-                                        className="p-2 text-zinc-700 hover:text-red-500 transition-colors"
-                                    >
-                                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                                        </svg>
-                                    </button>
                                 </div>
                             ))}
                         </div>
