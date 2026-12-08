@@ -197,6 +197,33 @@ export default function MedicationTracker() {
         saveMedications(updated);
     };
 
+    const exportData = async () => {
+        const read = (k) => { try { return JSON.parse(localStorage.getItem(k)) ?? []; } catch { return []; } };
+        const payload = {
+            exportedAt: new Date().toISOString(),
+            tzOffsetMinutes: new Date().getTimezoneOffset(),
+            medications: read(MEDS_KEY),
+            logs: read(LOGS_KEY),
+        };
+        const json = JSON.stringify(payload, null, 2);
+        const filename = `med-tracker-${payload.exportedAt.slice(0, 10)}.json`;
+        const file = new File([json], filename, { type: 'application/json' });
+
+        // iOS standalone PWAs ignore <a download>; the share sheet works there.
+        if (navigator.canShare?.({ files: [file] })) {
+            try { await navigator.share({ files: [file], title: filename }); return; }
+            catch (e) { if (e.name === 'AbortError') return; }
+        }
+        const url = URL.createObjectURL(file);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    };
+
     const formatTime = (iso) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
 
     const formatDateLabel = (iso) => {
@@ -392,6 +419,15 @@ export default function MedicationTracker() {
                         </svg>
                     </button>
                     <h1 className="text-xl font-medium flex-1">Medications</h1>
+                    <button
+                        onClick={exportData}
+                        aria-label="Export data"
+                        className="w-9 h-9 rounded-full bg-zinc-900 flex items-center justify-center text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors"
+                    >
+                        <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M12 4v11m0 0l-4-4m4 4l4-4M4 17v2a1 1 0 001 1h14a1 1 0 001-1v-2" />
+                        </svg>
+                    </button>
                     <button
                         onClick={openAddMed}
                         className="w-9 h-9 rounded-full bg-green-700 flex items-center justify-center text-white"
